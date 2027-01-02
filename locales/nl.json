@@ -181,7 +181,7 @@
     "ctl_quiet": "Stille modus",
     "ctl_holiday": "Vakantiemodus staat aan",
     "ctl_holiday_until": "tot __time__",
-    "ctl_note": "Stille modus en vakantiemodus tonen wat er het laatst vanuit Homey is ingesteld. MelPump meldt ze niet.",
+    "ctl_note": "De stille modus toont wat als laatste vanuit Homey is ingesteld: MelPump geeft dit niet door. De vakantiestand ook als uw warmtepomp die niet doorgeeft.",
     "action_preset_home": "Temperatuur thuis",
     "action_preset_away": "Temperatuur weg",
     "action_quiet_on": "Stille modus aan",

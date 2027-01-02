@@ -14,9 +14,15 @@ All notable changes to MelPump for Homey are documented here. The format is base
   for the same months.
 - Device setting *Morning summary in the timeline* (off by default).
 - A new API token can be given to all heat pumps at once on the app settings page.
+- Holiday mode and forced hot water show the state the heat pump reports, when it reports it, also
+  when changed in the MelPump app.
 
 ### Changed
 
+- A heat pump with a cloud connection (for example MELCloud) is read at most every 5 minutes,
+  whatever the setting says. Only MelPump's own WiFi adapter is read every minute.
+- Daily energy is fetched in blocks of several days when MelPump sends the date with each day,
+  which takes fewer requests.
 - Fewer values are kept in Insights: month and year totals, cost this month, the comparisons with a
   year before, heat produced per type yesterday and heater minutes yesterday are shown on the
   device only.

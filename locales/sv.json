@@ -181,7 +181,7 @@
     "ctl_quiet": "Tyst läge",
     "ctl_holiday": "Semesterläget är på",
     "ctl_holiday_until": "till __time__",
-    "ctl_note": "Tyst läge och semesterläge visar vad som senast ställdes in från Homey. MelPump rapporterar inte dem.",
+    "ctl_note": "Tyst läge visar det som senast ställdes in från Homey: MelPump rapporterar det inte. Semesterläget gör det också om din värmepump inte rapporterar det.",
     "action_preset_home": "Hemtemperatur",
     "action_preset_away": "Bortatemperatur",
     "action_quiet_on": "Tyst läge på",

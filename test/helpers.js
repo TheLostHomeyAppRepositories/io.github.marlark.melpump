@@ -220,7 +220,8 @@ async function createDevice({ store = {}, settings = {}, api = {} } = {}) {
   const capabilities = new Map();
   const options = new Map();
   const values = { ...store };
-  const deviceSettings = { ...settings };
+  // MelPump's WiFi adapter, read every minute; a cloud connection is read every 5th.
+  const deviceSettings = { info_integration_type: 'esp32', ...settings };
   const fired = [];
   const timers = [];
   const logs = [];

@@ -35,6 +35,14 @@ class HeatPumpDevice extends Base {
     this.pausedUntil = 0;
     this.lastPower = null;
     this.deviceSettings = null;
+    // Per function in MANAGED_FUNCTIONS: the reported state, the last report seen since a change
+    // from Homey, and that change while it isn't confirmed (see applyManaged).
+    this.managedReported = {};
+    this.managedSeen = {};
+    this.managedSent = {};
+    // The daily energy shared within one energy check, and whether its rows have a date.
+    this.energyBlock = null;
+    this.energyRowsDated = null;
     this.deviceTimezone = this.getStoreValue('timezone') || 'UTC';
     this.hasGroundSource = false;
     // { canCool, thermostatZone1, thermostatZone2 } as reported by MelPump (see FEATURE_CAPABILITIES).
@@ -265,7 +273,7 @@ class HeatPumpDevice extends Base {
     if (changedKeys.includes('poll_interval') && !this.polling && !this.stopped
       && this.pollStartedAt && !this.pollSoonRequested) {
       // The next poll comes after the new interval, counted from the last one.
-      this.scheduleNextPoll(this.pollDelay(Number(newSettings.poll_interval) * 60000));
+      this.scheduleNextPoll(this.pollDelay(this.pollIntervalMs(newSettings)));
     }
     if (!changedKeys.some((key) => key in CAPABILITY_GROUPS)) return;
     const added = await this.syncCapabilities(newSettings);

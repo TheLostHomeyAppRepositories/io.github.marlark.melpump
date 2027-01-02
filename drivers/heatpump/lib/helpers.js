@@ -32,6 +32,30 @@ function toNumber(value) {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * The day a daily energy row is for: its "Date", a plain date or a moment in time.
+ * @param {object} row
+ * @param {string} timezone
+ * @returns {string|null} YYYY-MM-DD
+ */
+function energyDay(row, timezone) {
+  const raw = row ? row.Date ?? row.date : null;
+  const match = typeof raw === 'string' ? /^(\d{4}-\d{2}-\d{2})(T.*)?$/.exec(raw) : null;
+  if (!match) return null;
+  // Without a time zone the text already is the local day.
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(match[2] || '')) return match[1];
+  const time = new Date(raw);
+  return Number.isNaN(time.getTime()) ? null : dateInZone(time, timezone);
+}
+
+/**
+ * Whether MelPump refused a date range itself, not the token or the number of requests.
+ * @param {{ status?: number }} err
+ */
+function isRefusedRange(err) {
+  return err.status >= 400 && err.status < 500 && ![401, 403, 429].includes(err.status);
+}
+
 function toBoolean(value) {
   return typeof value === 'boolean' ? value : null;
 }
@@ -216,6 +240,6 @@ function shiftDate(isoDate, days) {
 }
 
 module.exports = {
-  sensor, difference, toNumber, toBoolean, toWatt, round, sum, ratio, withinDeadband, averageRunMinutes,
+  sensor, difference, toNumber, toBoolean, energyDay, isRefusedRange, toWatt, round, sum, ratio, withinDeadband, averageRunMinutes,
   clockTime, zonedParts, dateInZone, zonedTime, dateTimeInZone, shiftMonth, isEstimated, shiftDate, median, isValidDate, addMonths, comparableMonth, percentChange, heatingSeason,
 };

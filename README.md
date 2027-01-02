@@ -132,7 +132,7 @@ These figures are measured by the app from the live readings, because MelPump's 
 | Capability | Notes |
 |---|---|
 | Smart Energy, night mode, summer eco on/off | Switch the function on or off from the device page. Shows the state reported by MelPump. |
-| Holiday mode, quiet mode | Switch on or off from the device page. The API doesn't report these, so the toggle shows what was last set from Homey; changes made in the MelPump app aren't reflected. |
+| Holiday mode, quiet mode | Switch on or off from the device page. Holiday mode shows the state the heat pump reports, so changes made in the MelPump app are reflected. Quiet mode isn't reported (nor holiday mode by every heat pump): the toggle then shows what was last set from Homey. |
 | Holiday mode until | When holiday mode set with *Turn on holiday mode until* ends, or *No end time* |
 | Last legionella run | Date and time of the last legionella cycle |
 
@@ -294,13 +294,13 @@ Add the **MelPump status** widget to a Homey dashboard to see a heat pump at a g
 - **COP** now and yesterday, and what the heat pump is doing.
 - **Power graph** for the last hour or the last 24 hours (switch with *1 h / 24 h*; touch or hover to read a moment). After the app starts, the hour graph fills within an hour; the day graph is filled from midnight with MelPump's history and continues from there.
 - **Today:** energy used, heat produced, COP and compressor starts.
-- **Last days:** a bar for the energy used each day, for the last 7 or 30 days (switch with *7 days / 30 days*; touch or hover to read a day with its COP). A day MelPump has not reported yet is paler. The history starts when the app is updated, one day at a time, and costs no extra requests.
+- **Last days:** a bar for the energy used each day, for the last 7 or 30 days (switch with *7 days / 30 days*; touch or hover to read a day with its COP). A day MelPump has not reported yet is paler. The history starts when the app is updated and costs no extra requests; when MelPump sends the date with each day, earlier days are filled in too.
 - **Temperatures:** outdoor, room and hot water (with a bar from cold water to the target temperature), and heat output.
 - **Modes** that are running: saving, solar, night, summer eco, defrost.
 - **Warnings and alarms:** a yellow bar when the heat pump is offline, the subscription is inactive or there is no data; a red bar with unacknowledged alarms and the latest one, with an *Acknowledge* button. Tap the red bar to see the latest five alarms with their time.
 - **Data age:** "Updated 2 min ago", turning into a warning when there has been no new data for over 5 minutes.
 
-The widget updates right after each poll (every minute), so it shows the same as the device, and reads again at once when you look at the dashboard again after the phone has slept.
+The widget updates right after each poll (every minute, or every 5 minutes with a cloud connection), so it shows the same as the device, and reads again at once when you look at the dashboard again after the phone has slept.
 
 **Widget settings:** the heat pump (with only one you can leave it empty), *Full* or *Compact* layout (header, COP and power, warnings, modes and buttons), and whether to show today's figures, the last days and the temperatures.
 
@@ -312,7 +312,7 @@ The widget updates right after each poll (every minute), so it shows the same as
 
 ### Hot water widget
 
-The **MelPump hot water** widget is a small widget for the hot water only: the tank temperature with a bar to the target, what the hot water is doing (heating, a legionella run, ready or not heating), when the last legionella run was, and a *Boost hot water* button. The button forces hot water for up to 60 minutes and the app ends the boost earlier when the water is ready; tap once, then again within 4 seconds to confirm. The button needs a token with write access and can be switched off in the widget settings. It is not shown when the water is already ready, and it only knows about a boost started from this widget or a Flow: MelPump doesn't report the forced hot water switch, so a force switched on elsewhere isn't shown. The widget takes a heat pump in its settings, like the status widget.
+The **MelPump hot water** widget is a small widget for the hot water only: the tank temperature with a bar to the target, what the hot water is doing (heating, a legionella run, ready or not heating), when the last legionella run was, and a *Boost hot water* button. The button forces hot water for up to 60 minutes and the app ends the boost earlier when the water is ready; tap once, then again within 4 seconds to confirm. The button needs a token with write access and can be switched off in the widget settings. It is not shown when the water is already ready, and it also shows forced hot water switched on elsewhere. If your heat pump doesn't report that switch, it only knows about a boost started from this widget or a Flow. The widget takes a heat pump in its settings, like the status widget.
 
 ### More small widgets
 
@@ -322,7 +322,7 @@ Seven more widgets show one thing each. All of them have the *Heat pump* setting
 |---|---|---|
 | **MelPump cost** | Cost today, yesterday and this month, the electricity price and the energy behind the cost. Needs an electricity price (Flow action *Set the electricity price*). | – |
 | **MelPump zones** | Room temperature and target temperature of zone 1 and 2 (zone 2 only if you have it). | − / + for the target, half a degree each. Several taps are sent as one request after 1.5 seconds. Setting *Buttons* turns them off. |
-| **MelPump control** | Target temperature, saving mode, quiet mode and holiday mode. | Home / Away temperature (the presets set in MelPump), saving mode, quiet mode, end holiday mode. Quiet and holiday mode show what was last set from Homey: MelPump does not report them. |
+| **MelPump control** | Target temperature, saving mode, quiet mode and holiday mode. | Home / Away temperature (the presets set in MelPump), saving mode, quiet mode, end holiday mode. Quiet mode shows what was last set from Homey: MelPump does not report it. Holiday mode shows the reported state when the heat pump reports it. |
 | **MelPump efficiency** | COP now, today, yesterday, this month, 30-day SCOP, how far it is from normal, and a bar per day for the last 14 days with the normal heating COP for the outdoor temperature as a dashed line (once the app has 7 earlier days at about the same temperature; the bars include hot water, the line does not). | – |
 | **MelPump health** | Flow rate, Delta T, defrosts and defrost time today, days since the last legionella run, heater minutes today, and the dates of the next service and filter cleaning. | – |
 | **MelPump alarms** | The number of unacknowledged alarms and the latest five. | Acknowledge all alarms (setting *Button*) |
@@ -372,14 +372,14 @@ The MelPump API allows **100 requests per hour per device**. The app stays well 
 
 | Data | Interval | Requests/hour |
 |---|---|---|
-| Live state | every minute | 60 |
+| Live state | every minute with MelPump's WiFi adapter, every 5 minutes with a cloud connection | 60 or 12 |
 | Device details and settings | every 5 minutes, plus just after each full hour and after a Flow changes a function or solar mode | 12–13 |
 | Alarms | every 15 minutes | 4 |
 | Energy (daily totals, and today's history after a gap in the live readings) | every hour | 1–2 |
 | Subscription status and token access | every 6 hours, and at once when MelPump refuses access | < 1 |
 | Month, year and heating season totals | once a day (completed months are cached; filling the cache after pairing takes a few hours) | ~1 |
 
-That is about 75–80 requests per hour, which leaves room for changes made from Homey. After Homey restarts, each heat pump makes its first (largest) poll within 20 seconds, spread out instead of all at once. The app also counts its own requests: above 90 in the last hour (e.g. when many Flows change settings), it skips reads until there is room again, so changes from Homey still get through. If MelPump ever answers with *Too Many Requests*, the app pauses for 10 minutes. While the heat pump is offline, only the device details and the alarms are checked (16 requests/hour).
+That is about 75–80 requests per hour with MelPump's WiFi adapter, and about 30 with a cloud connection (for example MELCloud). A cloud connection is never read more often than every 5 minutes, also when the device setting says every minute, because the manufacturer may otherwise block it. It also means that short compressor runs and defrosts are detected less accurately. This leaves room for changes made from Homey. After Homey restarts, each heat pump makes its first (largest) poll within 20 seconds, spread out instead of all at once. The app also counts its own requests: above 90 in the last hour (e.g. when many Flows change settings), it skips reads until there is room again, so changes from Homey still get through. If MelPump ever answers with *Too Many Requests*, the app pauses for 10 minutes. While the heat pump is offline, only the device details and the alarms are checked (16 requests/hour).
 
 When melpump.com can't be reached, the app retries once after a minute and then waits longer between attempts (2, 5 and at most 10 minutes), returning to every minute as soon as MelPump answers. After a change from Homey, the next update comes within about 20 seconds, so you see what the heat pump did with it. Temperature sliders send only the value you end on, not every step while dragging.
 

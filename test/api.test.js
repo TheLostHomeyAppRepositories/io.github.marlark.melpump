@@ -39,7 +39,7 @@ test('requests carry the token and parse JSON; current state drops fullExternalD
   try {
     const api = new MelPumpApi({ apiKey: 'api_secret', baseUrl: srv.url });
     const status = await api.getDeviceStatus('42');
-    assert.deepStrictEqual(status, { state: { Power: true }, dataQuality: 0 });
+    assert.deepStrictEqual(status, { state: { Power: true }, dataQuality: 0, manage: null });
     assert.strictEqual(srv.requests[0].url, '/api/devices/42/current-state');
     assert.strictEqual(srv.requests[0].headers.authorization, 'Bearer api_secret');
   } finally {

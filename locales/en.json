@@ -181,7 +181,7 @@
     "ctl_quiet": "Quiet mode",
     "ctl_holiday": "Holiday mode is on",
     "ctl_holiday_until": "until __time__",
-    "ctl_note": "Quiet mode and holiday mode show what was last set from Homey. MelPump does not report them.",
+    "ctl_note": "Quiet mode shows what was last set from Homey: MelPump does not report it. Holiday mode does too if your heat pump does not report it.",
     "action_preset_home": "Home temperature",
     "action_preset_away": "Away temperature",
     "action_quiet_on": "Quiet mode on",

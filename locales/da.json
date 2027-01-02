@@ -181,7 +181,7 @@
     "ctl_quiet": "Stille tilstand",
     "ctl_holiday": "Ferietilstand er til",
     "ctl_holiday_until": "indtil __time__",
-    "ctl_note": "Stille tilstand og ferietilstand viser, hvad der sidst blev indstillet fra Homey. MelPump melder dem ikke.",
+    "ctl_note": "Stille tilstand viser det, der sidst blev indstillet fra Homey: MelPump rapporterer det ikke. Ferietilstand gør det også, hvis din varmepumpe ikke rapporterer den.",
     "action_preset_home": "Temperatur hjemme",
     "action_preset_away": "Temperatur ude",
     "action_quiet_on": "Stille tilstand til",

@@ -111,14 +111,14 @@ class HeatPumpWidget extends Base {
   }
 
   /**
-   * The control widget. MelPump doesn't report quiet mode or holiday: those two are what was
-   * last set from Homey, and the widget says so.
+   * The control widget. MelPump doesn't report quiet mode, and holiday mode not for every heat
+   * pump: then they are what was last set from Homey, and the widget says so.
    */
   getWidgetControl() {
     const settings = this.deviceSettings || {};
     return {
       quiet: this.widgetValue('melpump_quiet_switch') ?? this.getStoreValue('quietSet') ?? null,
-      holiday: this.widgetValue('melpump_holiday_switch') ?? (this.holidayUntil ? true : (this.getStoreValue('holidaySet') ?? null)),
+      holiday: this.widgetValue('melpump_holiday_switch') ?? this.managedReported.holiday ?? (this.holidayUntil ? true : (this.getStoreValue('holidaySet') ?? null)),
       holidayUntil: this.holidayUntil || null,
       saving: this.widgetValue('melpump_saving_mode'),
       night: this.widgetValue('melpump_night_mode'),
@@ -258,8 +258,8 @@ class HeatPumpWidget extends Base {
       // For the hot water widget.
       lastLegionella: value('melpump_last_legionella'),
       boost: {
-        // Only a boost the app started is known (MelPump doesn't report the toggle).
-        on: Boolean(this.boostUntil),
+        // As reported; without a report only a boost the app started is known.
+        on: Boolean(this.managedReported.force_hot_water ?? this.boostUntil),
         until: this.boostUntil || null,
       },
       // For the cost, zone, control, efficiency, health and solar widgets.

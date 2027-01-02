@@ -1,6 +1,7 @@
 'use strict';
 
 const {
+  MANAGED_FUNCTIONS, MANAGED_GRACE_MS,
   HEATERS, SOLAR_FUNCTIONS, OPERATION_STATES, FEATURE_CAPABILITIES, ZONE_MODE_IDS, ZONE_MODE_CAPABILITIES,
   LIVE_CAPABILITIES, ZONE2_CAPABILITIES, OPTIONAL_CAPABILITIES, INSTALLATION_TYPES,
 } = require('./constants');
@@ -17,7 +18,7 @@ const Base = /** @type {typeof import('../types').HeatPumpBase} */ (/** @type {u
 class HeatPumpState extends Base {
 
   /**
-   * @param {{ state: object|null, dataQuality: number|null }} current
+   * @param {{ state: object|null, dataQuality: number|null, manage?: object|null }} current
    */
   async applyCurrentState(current) {
     // dataQuality 2 = no data: keep the last values rather than storing blanks or zeros.
@@ -32,13 +33,46 @@ class HeatPumpState extends Base {
     this.dataWarning = null;
     await this.refreshWarning();
     await this.applyState(current.state);
+    await this.applyManaged(current.manage);
     this.lastStateAt = Date.now();
+  }
+
+  /**
+   * Holiday mode and forced hot water as the heat pump reports them, also when they were
+   * changed outside Homey. A timed end set from Homey is dropped only when a function that was
+   * reported on is reported off, so a late or missing report never loses it.
+   * @param {object|null|undefined} manage the "manage" object of the current state
+   */
+  async applyManaged(manage) {
+    if (this.homey.app.debugMode) this.debug(`Manage: ${JSON.stringify(manage ?? null)}`);
+    const grace = Math.max(MANAGED_GRACE_MS, 2 * this.pollIntervalMs());
+    for (const [fn, field] of Object.entries(MANAGED_FUNCTIONS)) {
+      const value = toBoolean(manage && manage[field]);
+      const sent = this.managedSent[fn];
+      if (sent && value !== sent.on && Date.now() - sent.at < grace) continue;
+      delete this.managedSent[fn];
+      this.managedReported[fn] = value;
+      if (value === null) continue;
+
+      const before = this.managedSeen[fn];
+      this.managedSeen[fn] = value;
+      if (before === true && !value) {
+        if (fn === 'holiday' && this.holidayUntil) await this.setHolidayUntil(null);
+        if (fn === 'force_hot_water' && this.boostUntil) await this.setBoostUntil(null);
+      }
+      if (fn !== 'holiday') continue;
+      if (this.getStoreValue('holidaySet') !== value) await this.setStoreValue('holidaySet', value).catch(this.error);
+      if (this.hasCapability('melpump_holiday_switch') && this.getCapabilityValue('melpump_holiday_switch') !== value) {
+        await this.setCapabilityValue('melpump_holiday_switch', value).catch(this.error);
+      }
+    }
   }
 
   /**
    * Clears LIVE_CAPABILITIES while there is no current reading; the next one fills them.
    */
   async clearLiveValues() {
+    this.managedReported = {};
     for (const capability of LIVE_CAPABILITIES) {
       if (!this.hasCapability(capability) || this.getCapabilityValue(capability) === null) continue;
       await this.setCapabilityValue(capability, null).catch(this.error);

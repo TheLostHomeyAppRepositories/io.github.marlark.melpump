@@ -1,6 +1,7 @@
 'use strict';
 
 const {
+  MANAGED_FUNCTIONS,
   FORCED_SOLAR_LATE_MS, BOOST_MINUTES, MAX_END_ATTEMPTS, MODE_TO_OPERATION_MODE, VALID_MODES,
   FUNCTION_TOGGLES, FUNCTION_SETTINGS, FUNCTION_SWITCHES, HOT_WATER_PRESETS, BLOCK_TOGGLES, ZONE_MODES,
   FLOW_TEMPERATURES, ZONES, PRESET_FIELDS, TARGET_CAPABILITIES, TARGET_LIMITS, ADJUST_DEGREES, ADJUST_HOURS,
@@ -119,7 +120,14 @@ class HeatPumpControl extends Base {
     if (toggle && this.hasCapability(toggle)) {
       await this.setCapabilityValue(toggle, on).catch(this.error);
     }
-    // MelPump doesn't report these two: remember what was set, also when the switches are hidden.
+    // Until the heat pump reports the new state (see applyManaged).
+    if (fn in MANAGED_FUNCTIONS) {
+      this.managedSent[fn] = { on, at: Date.now() };
+      this.managedSeen[fn] = null;
+      this.managedReported[fn] = on;
+    }
+    // Quiet mode isn't reported, and holiday mode not by every heat pump: remember what was
+    // set, also when the switches are hidden.
     if (fn === 'quiet' || fn === 'holiday') await this.setStoreValue(`${fn}Set`, on).catch(this.error);
     this.refreshDevice = true;
   }

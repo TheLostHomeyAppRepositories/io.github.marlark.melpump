@@ -181,7 +181,7 @@
     "ctl_quiet": "Stillemodus",
     "ctl_holiday": "Feriemodus er på",
     "ctl_holiday_until": "til __time__",
-    "ctl_note": "Stillemodus og feriemodus viser hva som sist ble satt fra Homey. MelPump rapporterer ikke dem.",
+    "ctl_note": "Stillemodus viser det som sist ble stilt inn fra Homey: MelPump rapporterer det ikke. Feriemodus gjør det også hvis varmepumpen din ikke rapporterer den.",
     "action_preset_home": "Temperatur hjemme",
     "action_preset_away": "Temperatur borte",
     "action_quiet_on": "Stillemodus på",

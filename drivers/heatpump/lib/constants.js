@@ -17,6 +17,21 @@ const { sensor, difference, toNumber, toBoolean } = require('./helpers');
 // below are in minutes and are converted to polls by isDue() in polling.js.
 const POLL_INTERVAL_MS = 60 * 1000;
 
+// A heat pump connected through the manufacturer's cloud (e.g. MELCloud) is read at most
+// every CLOUD_POLL_MINUTES: MelPump says the manufacturer may otherwise block it. Only
+// MelPump's own WiFi adapter (integration type LOCAL_INTEGRATION_TYPE) is read every minute.
+// An unknown type counts as a cloud connection.
+const CLOUD_POLL_MINUTES = 5;
+
+const LOCAL_INTEGRATION_TYPE = 'esp32';
+
+// Functions whose real state MelPump reports in the "manage" object of the current state, with
+// their field there. null or no field = not reported: then what was last sent counts.
+const MANAGED_FUNCTIONS = { holiday: 'holidayMode', force_hot_water: 'forcedHotWaterMode' };
+
+// A report that still shows the old value this soon after a change from Homey is ignored.
+const MANAGED_GRACE_MS = 5 * 60 * 1000;
+
 // Time to the next poll by number of consecutive failed polls: one quick retry,
 // then slower while melpump.com can't be reached. Back to every minute on success.
 const POLL_BACKOFF_MS = [1, 1, 2, 5, 10].map((minutes) => minutes * POLL_INTERVAL_MS);
@@ -68,8 +83,14 @@ const REQUEST_BUDGET = 90;
 // so a single network hiccup doesn't flip it to "unavailable" in the UI.
 const MAX_FAILED_POLLS = 3;
 
-// Daily energy is only published for completed days. Days are fetched one per
-// request (responses carry no date), capped per poll to protect the rate limit.
+// Daily energy is only published for completed days. Rows with a date are fetched in blocks (at
+// most MAX_ENERGY_BLOCK_DAYS per request, MelPump's limit; months MONTHS_PER_FETCH at a time).
+// The API docs don't list the date, so without it each range is fetched on its own. Days are
+// added to the meter at most MAX_ENERGY_DAYS_PER_POLL per energy check.
+const MAX_ENERGY_BLOCK_DAYS = 100;
+
+const MONTHS_PER_FETCH = 3;
+
 const MAX_ENERGY_DAYS_PER_POLL = 5;
 
 // Power samples further apart than this are not integrated (e.g. after a restart).
@@ -589,7 +610,7 @@ const REMOVED_CAPABILITIES = [
 ];
 
 module.exports = {
-  POLL_INTERVAL_MS, POLL_BACKOFF_MS, REFRESH_AFTER_WRITE_MS, TEMPERATURE_DEBOUNCE_MS,
+  MAX_ENERGY_BLOCK_DAYS, MONTHS_PER_FETCH, MANAGED_FUNCTIONS, MANAGED_GRACE_MS, POLL_INTERVAL_MS, CLOUD_POLL_MINUTES, LOCAL_INTEGRATION_TYPE, POLL_BACKOFF_MS, REFRESH_AFTER_WRITE_MS, TEMPERATURE_DEBOUNCE_MS,
   REPEATED_ERROR_LOG_EVERY, DEVICE_POLL_EVERY, ALARM_POLL_EVERY, LATE_ALARM_CHECK_MINUTES, ENERGY_POLL_EVERY,
   ACCESS_POLL_EVERY, STARTUP_SPREAD_MS, FLOW_ARGS_TTL_MS, ALARM_HISTORY_DAYS, ALARM_HISTORY_MAX, RATE_LIMIT_PAUSE_MS, REQUEST_WINDOW_MS,
   REQUEST_BUDGET, MAX_FAILED_POLLS, MAX_ENERGY_DAYS_PER_POLL, MAX_INTEGRATION_GAP_MS, MAX_HISTORY_GAP_MS,

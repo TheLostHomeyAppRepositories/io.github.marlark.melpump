@@ -181,7 +181,7 @@
     "ctl_quiet": "Leiser Modus",
     "ctl_holiday": "Urlaubsmodus ist an",
     "ctl_holiday_until": "bis __time__",
-    "ctl_note": "Leiser Modus und Urlaubsmodus zeigen, was zuletzt in Homey eingestellt wurde. MelPump meldet sie nicht.",
+    "ctl_note": "Der Leisemodus zeigt, was zuletzt in Homey eingestellt wurde: MelPump meldet ihn nicht. Der Urlaubsmodus ebenso, wenn Ihre Wärmepumpe ihn nicht meldet.",
     "action_preset_home": "Temperatur zu Hause",
     "action_preset_away": "Temperatur abwesend",
     "action_quiet_on": "Leiser Modus ein",

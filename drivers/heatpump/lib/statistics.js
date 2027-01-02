@@ -1,6 +1,7 @@
 'use strict';
 
 const {
+  MAX_ENERGY_BLOCK_DAYS, MONTHS_PER_FETCH,
   REQUEST_WINDOW_MS, MAX_ENERGY_DAYS_PER_POLL, MAX_HISTORY_GAP_MS, SCOP_DAYS,
   MIN_KWH_FOR_COP, POLL_INTERVAL_MS, HEATERS, MODE_STATS, ENERGY_STATS_VERSION, MAX_MONTH_FETCHES_PER_POLL, MONTH_STATS_VERSION,
   WIDGET_DAY_MS, WIDGET_DAY_BUCKET_MS, DAY_HISTORY_DAYS,
@@ -8,7 +9,7 @@ const {
 } = require('./constants');
 const {
   toNumber, toBoolean, toWatt, round, sum, ratio, averageRunMinutes, dateInZone, shiftMonth, isEstimated,
-  shiftDate, comparableMonth, percentChange, heatingSeason,
+  shiftDate, comparableMonth, percentChange, heatingSeason, energyDay, isRefusedRange,
 } = require('./helpers');
 
 // Only for the type check: the base class declares every member of the device (see types.d.ts).
@@ -447,12 +448,14 @@ class HeatPumpStatistics extends Base {
   }
 
   /**
-   * MelPump publishes energy per completed day (today is never included). Each
-   * day is fetched separately because the response items carry no date.
+   * MelPump publishes energy per completed day (today is never included).
    */
   async pollEnergy() {
     const today = dateInZone(new Date(), this.deviceTimezone);
     const yesterday = shiftDate(today, -1);
+    // Fetched at the first need: from the first of last month, which covers this and last
+    // month, the signature and the SCOP.
+    this.energyBlock = { from: `${shiftMonth(today.slice(0, 7), -1)}-01`, to: yesterday, rows: null };
     let base = this.getStoreValue('energyBase') || 0;
     let countedThrough = this.getStoreValue('energyCountedThrough');
     // First run: count from today; earlier consumption isn't added to the meter.
@@ -462,7 +465,7 @@ class HeatPumpStatistics extends Base {
     let requests = 0;
     while (countedThrough < yesterday && requests < MAX_ENERGY_DAYS_PER_POLL) {
       const day = shiftDate(countedThrough, 1);
-      const items = await this.api.getDailyEnergy(this.deviceId, day, day);
+      const items = await this.dailyEnergy(day, day);
       requests += 1;
 
       // Yesterday may not be published yet, or only as an estimate; try again next
@@ -513,6 +516,75 @@ class HeatPumpStatistics extends Base {
     await this.updateScop(yesterday, yesterdayFinal);
     await this.updateEnergySignature(yesterday, yesterdayFinal);
     await this.updatePeriodStats(today, yesterdayFinal);
+    this.energyBlock = null;
+  }
+
+  /**
+   * MelPump's daily energy from start to end, from the block of this energy check when it
+   * covers them.
+   * @param {string} start YYYY-MM-DD
+   * @param {string} end YYYY-MM-DD
+   * @returns {Promise<Array<object>>}
+   */
+  async dailyEnergy(start, end) {
+    const rows = await this.energyFromBlock(start, end);
+    // A range without rows in the block is asked for on its own, so a day is never skipped
+    // because the block missed it. Not for yesterday, which is tried again anyway.
+    if (rows && (rows.length || (this.energyBlock && start === this.energyBlock.to))) return rows;
+    return this.api.getDailyEnergy(this.deviceId, start, end);
+  }
+
+  /**
+   * @param {string} start
+   * @param {string} end
+   * @returns {Promise<Array<object>|null>} null when the block can't tell
+   */
+  async energyFromBlock(start, end) {
+    const block = this.energyBlock;
+    if (!block || this.energyRowsDated === false || block.failed || end > block.to) return null;
+    if (!block.rows) {
+      const from = start < block.from ? start : block.from;
+      if (from < shiftDate(block.to, -(MAX_ENERGY_BLOCK_DAYS - 1))) return null;
+      block.from = from;
+      block.rows = await this.fetchDatedEnergy(from, block.to);
+      if (!block.rows) block.failed = true;
+    }
+    if (!block.rows || start < block.from) return null;
+    return block.rows.filter((row) => {
+      const day = energyDay(row, this.deviceTimezone);
+      return day >= start && day <= end;
+    });
+  }
+
+  /**
+   * A range of several days whose rows must tell which day they are.
+   * @param {string} start
+   * @param {string} end
+   * @returns {Promise<Array<object>|null>} null when MelPump refuses the range, or a row
+   * has no date within it
+   */
+  async fetchDatedEnergy(start, end) {
+    let rows;
+    try {
+      rows = await this.api.getDailyEnergy(this.deviceId, start, end);
+    } catch (err) {
+      if (!isRefusedRange(err)) throw err;
+      return null;
+    }
+    if (this.homey.app.debugMode && rows.length) {
+      this.debug(`Daily energy ${start} to ${end}: ${rows.length} rows, fields ${Object.keys(rows[0]).join(', ')}, first date ${JSON.stringify(rows[0].Date ?? rows[0].date ?? null)}`);
+    }
+    const dated = rows.every((row) => {
+      const day = energyDay(row, this.deviceTimezone);
+      return day !== null && day >= start && day <= end;
+    });
+    if (!dated) {
+      this.energyRowsDated = false;
+      this.log('Daily energy rows have no usable date: fetching each range on its own');
+      return null;
+    }
+    if (rows.length) this.energyRowsDated = true;
+    return rows;
   }
 
   /**
@@ -557,12 +629,39 @@ class HeatPumpStatistics extends Base {
       if (!needed.includes(m)) needed.push(m);
     }
     let fetches = 0;
-    for (const m of needed) {
-      if (cache[m] || fetches >= MAX_MONTH_FETCHES_PER_POLL) continue;
-      const lastDay = shiftDate(`${shiftMonth(m, 1)}-01`, -1);
+    // Months that had no rows together with others: fetched on their own.
+    const alone = new Set();
+    const lastDayOf = (m) => shiftDate(`${shiftMonth(m, 1)}-01`, -1);
+    const keep = (m, items) => {
+      // days: how much of the month there is, see comparableMonth.
+      months[m] = { kWh: sum(items, 'Total'), heat: sum(items, 'ProducedTotal'), days: items.length };
+      if (lastDayOf(m) < yesterday || yesterdayFinal) cache[m] = months[m];
+    };
+    const wanted = (m) => needed.includes(m) && !months[m] && !alone.has(m);
+    for (let i = 0; i < needed.length; i++) {
+      const m = needed[i];
+      if (months[m] || fetches >= MAX_MONTH_FETCHES_PER_POLL) continue;
+      // Neighbouring months that are also missing are fetched in the same request.
+      const group = [m];
+      if (this.energyRowsDated === true && !alone.has(m)) {
+        while (group.length < MONTHS_PER_FETCH && wanted(shiftMonth(group[0], -1))) group.unshift(shiftMonth(group[0], -1));
+        while (group.length < MONTHS_PER_FETCH && wanted(shiftMonth(group[group.length - 1], 1))) group.push(shiftMonth(group[group.length - 1], 1));
+      }
+      if (group.length > 1) {
+        const rows = await this.fetchDatedEnergy(`${group[0]}-01`, lastDayOf(group[group.length - 1]));
+        fetches += 1;
+        for (const each of group) {
+          const items = (rows || []).filter((row) => energyDay(row, this.deviceTimezone).startsWith(each));
+          if (items.length) keep(each, items);
+          else alone.add(each);
+        }
+        // Again for this month if it still has no figures.
+        if (!months[m]) i -= 1;
+        continue;
+      }
       let items;
       try {
-        items = await this.api.getDailyEnergy(this.deviceId, `${m}-01`, lastDay);
+        items = await this.dailyEnergy(`${m}-01`, lastDayOf(m));
       } catch (err) {
         // A year ago or an earlier season may be before MelPump knew the heat pump: then
         // there is nothing to compare with.
@@ -571,15 +670,13 @@ class HeatPumpStatistics extends Base {
         items = [];
       }
       fetches += 1;
-      // days: how much of the month there is, see comparableMonth.
-      months[m] = { kWh: sum(items, 'Total'), heat: sum(items, 'ProducedTotal'), days: items.length };
-      if (lastDay < yesterday || yesterdayFinal) cache[m] = months[m];
+      keep(m, items);
     }
 
     // This month so far (nothing on the 1st: no completed day yet).
     let current = { kWh: 0, heat: 0 };
     if (yesterday.startsWith(month)) {
-      const items = await this.api.getDailyEnergy(this.deviceId, `${month}-01`, yesterday);
+      const items = await this.dailyEnergy(`${month}-01`, yesterday);
       current = { kWh: sum(items, 'Total'), heat: sum(items, 'ProducedTotal') };
     }
 
@@ -677,7 +774,7 @@ class HeatPumpStatistics extends Base {
     const capability = 'melpump_energy_signature';
     if (!this.hasCapability(capability) || this.getStoreValue('signatureDay') === yesterday) return;
 
-    const items = await this.api.getDailyEnergy(this.deviceId, shiftDate(yesterday, -(SIGNATURE_DAYS - 1)), yesterday);
+    const items = await this.dailyEnergy(shiftDate(yesterday, -(SIGNATURE_DAYS - 1)), yesterday);
     if (!items.length) return;
 
     let kWh = 0;
@@ -713,7 +810,7 @@ class HeatPumpStatistics extends Base {
       await this.setStoreValue('statsFirstDay', yesterday).catch(this.error);
     }
 
-    const data = items || await this.api.getDailyEnergy(this.deviceId, yesterday, yesterday);
+    const data = items || await this.dailyEnergy(yesterday, yesterday);
     if (!data.length) return;
 
     const outdoor = toNumber(data[0].OutdoorTemperature);
@@ -748,8 +845,9 @@ class HeatPumpStatistics extends Base {
       && this.getCapabilityValue('melpump_scop_30d') === null;
     if (this.getStoreValue('scopDay') === yesterday && !scopMissing) return;
 
-    const days = await this.api.getDailyEnergy(this.deviceId, shiftDate(yesterday, -(SCOP_DAYS - 1)), yesterday);
+    const days = await this.dailyEnergy(shiftDate(yesterday, -(SCOP_DAYS - 1)), yesterday);
     if (!days.length) return;
+    this.fillDayHistory(days);
 
     await this.updateCapabilities({
       melpump_scop_30d: ratio(sum(days, 'ProducedTotal'), sum(days, 'Total')),
@@ -767,6 +865,23 @@ class HeatPumpStatistics extends Base {
     const oldest = shiftDate(day, -DAY_HISTORY_DAYS);
     for (const key of Object.keys(this.dayHistory)) {
       if (key < oldest) delete this.dayHistory[key];
+    }
+  }
+
+  /**
+   * Adds counted days the widget's history lacks, from rows that tell their day.
+   * @param {Array<object>} rows
+   */
+  fillDayHistory(rows) {
+    const countedThrough = this.getStoreValue('energyCountedThrough');
+    const days = {};
+    for (const row of rows) {
+      const day = energyDay(row, this.deviceTimezone);
+      if (day && day <= countedThrough && !this.dayHistory[day]) (days[day] = days[day] || []).push(row);
+    }
+    // Oldest first: recordDayHistory drops what is too old for the newest day.
+    for (const day of Object.keys(days).sort()) {
+      if (!isEstimated(days[day])) this.recordDayHistory(day, days[day]);
     }
   }
 

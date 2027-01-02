@@ -80,6 +80,7 @@ export interface HeatPumpBase {
   applyDevice(...args: Parameters<HeatPumpState['applyDevice']>): ReturnType<HeatPumpState['applyDevice']>;
   applyHotWaterPreset(...args: Parameters<HeatPumpControl['applyHotWaterPreset']>): ReturnType<HeatPumpControl['applyHotWaterPreset']>;
   applyLegionella(...args: Parameters<HeatPumpState['applyLegionella']>): ReturnType<HeatPumpState['applyLegionella']>;
+  applyManaged(...args: Parameters<HeatPumpState['applyManaged']>): ReturnType<HeatPumpState['applyManaged']>;
   applyMode(...args: Parameters<HeatPumpControl['applyMode']>): ReturnType<HeatPumpControl['applyMode']>;
   applyPreset(...args: Parameters<HeatPumpControl['applyPreset']>): ReturnType<HeatPumpControl['applyPreset']>;
   applySettings(...args: Parameters<HeatPumpState['applySettings']>): ReturnType<HeatPumpState['applySettings']>;
@@ -104,6 +105,7 @@ export interface HeatPumpBase {
   clearSolarMode(...args: Parameters<HeatPumpControl['clearSolarMode']>): ReturnType<HeatPumpControl['clearSolarMode']>;
   costDay(...args: Parameters<HeatPumpCost['costDay']>): ReturnType<HeatPumpCost['costDay']>;
   costDays: any;
+  dailyEnergy(...args: Parameters<HeatPumpStatistics['dailyEnergy']>): ReturnType<HeatPumpStatistics['dailyEnergy']>;
   dataWarning: any;
   dayCost(...args: Parameters<HeatPumpCost['dayCost']>): ReturnType<HeatPumpCost['dayCost']>;
   dayHistory: any;
@@ -123,12 +125,17 @@ export interface HeatPumpBase {
   endTemperatureAdjustments(...args: Parameters<HeatPumpControl['endTemperatureAdjustments']>): ReturnType<HeatPumpControl['endTemperatureAdjustments']>;
   endTimedFunction(...args: Parameters<HeatPumpControl['endTimedFunction']>): ReturnType<HeatPumpControl['endTimedFunction']>;
   endTimedFunctions(...args: Parameters<HeatPumpControl['endTimedFunctions']>): ReturnType<HeatPumpControl['endTimedFunctions']>;
+  energyBlock: any;
   energyEstimates: any;
+  energyFromBlock(...args: Parameters<HeatPumpStatistics['energyFromBlock']>): ReturnType<HeatPumpStatistics['energyFromBlock']>;
+  energyRowsDated: any;
   energyWaiting: any;
   enumTitle(...args: Parameters<HeatPumpDevice['enumTitle']>): ReturnType<HeatPumpDevice['enumTitle']>;
   estimateDayFromHistory(...args: Parameters<HeatPumpStatistics['estimateDayFromHistory']>): ReturnType<HeatPumpStatistics['estimateDayFromHistory']>;
   failedPolls: any;
   features: any;
+  fetchDatedEnergy(...args: Parameters<HeatPumpStatistics['fetchDatedEnergy']>): ReturnType<HeatPumpStatistics['fetchDatedEnergy']>;
+  fillDayHistory(...args: Parameters<HeatPumpStatistics['fillDayHistory']>): ReturnType<HeatPumpStatistics['fillDayHistory']>;
   fillPowerDay(...args: Parameters<HeatPumpStatistics['fillPowerDay']>): ReturnType<HeatPumpStatistics['fillPowerDay']>;
   finalizeCostDay(...args: Parameters<HeatPumpCost['finalizeCostDay']>): ReturnType<HeatPumpCost['finalizeCostDay']>;
   flowArgs(...args: Parameters<HeatPumpFlows['flowArgs']>): ReturnType<HeatPumpFlows['flowArgs']>;
@@ -181,6 +188,9 @@ export interface HeatPumpBase {
   lastStateAt: any;
   lastSuccess: any;
   logPollError(...args: Parameters<HeatPumpPolling['logPollError']>): ReturnType<HeatPumpPolling['logPollError']>;
+  managedReported: any;
+  managedSeen: any;
+  managedSent: any;
   markAcknowledged(...args: Parameters<HeatPumpAlarms['markAcknowledged']>): ReturnType<HeatPumpAlarms['markAcknowledged']>;
   markServiceDone(...args: Parameters<HeatPumpService['markServiceDone']>): ReturnType<HeatPumpService['markServiceDone']>;
   markUnavailable(...args: Parameters<HeatPumpPolling['markUnavailable']>): ReturnType<HeatPumpPolling['markUnavailable']>;

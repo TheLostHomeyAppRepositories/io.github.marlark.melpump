@@ -4,7 +4,7 @@ const {
   POLL_INTERVAL_MS, MAX_INTEGRATION_GAP_MS, POLL_BACKOFF_MS, REFRESH_AFTER_WRITE_MS, REPEATED_ERROR_LOG_EVERY, DEVICE_POLL_EVERY, ALARM_POLL_EVERY,
   LATE_ALARM_CHECK_MINUTES, ENERGY_POLL_EVERY, ACCESS_POLL_EVERY, STARTUP_SPREAD_MS, RATE_LIMIT_PAUSE_MS,
   REQUEST_WINDOW_MS, REQUEST_BUDGET, MAX_FAILED_POLLS, MAX_ENERGY_DAYS_PER_POLL, PERSIST_ESTIMATE_EVERY,
-  MAX_MONTH_FETCHES_PER_POLL,
+  MAX_MONTH_FETCHES_PER_POLL, CLOUD_POLL_MINUTES, LOCAL_INTEGRATION_TYPE,
 } = require('./constants');
 const { dateTimeInZone } = require('./helpers');
 
@@ -19,13 +19,16 @@ const Base = /** @type {typeof import('../types').HeatPumpBase} */ (/** @type {u
 class HeatPumpPolling extends Base {
 
   /**
-   * Time between two polls, from the "poll_interval" setting (minutes). One minute unless
-   * the user chose longer.
+   * Time between two polls: the "poll_interval" setting (minutes), but never shorter than
+   * the connection allows (see CLOUD_POLL_MINUTES).
+   * @param {object} [settings] the settings to use, e.g. new ones not saved yet
    * @returns {number} ms
    */
-  pollIntervalMs() {
-    const minutes = Number(this.getSettings().poll_interval);
-    return minutes >= 1 ? minutes * POLL_INTERVAL_MS : POLL_INTERVAL_MS;
+  pollIntervalMs(settings = this.getSettings()) {
+    const chosen = Number(settings.poll_interval);
+    const type = String(this.getSettings().info_integration_type ?? '').trim().toLowerCase();
+    const floor = type === LOCAL_INTEGRATION_TYPE ? 1 : CLOUD_POLL_MINUTES;
+    return Math.max(chosen >= 1 ? chosen : 1, floor) * POLL_INTERVAL_MS;
   }
 
   /**
