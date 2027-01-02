@@ -43,6 +43,8 @@ class HeatPumpDevice extends Base {
     // The daily energy shared within one energy check, and whether its rows have a date.
     this.energyBlock = null;
     this.energyRowsDated = null;
+    this.energyFieldsLogged = false;
+    this.managedLogged = null;
     this.deviceTimezone = this.getStoreValue('timezone') || 'UTC';
     this.hasGroundSource = false;
     // { canCool, thermostatZone1, thermostatZone2 } as reported by MelPump (see FEATURE_CAPABILITIES).

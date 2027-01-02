@@ -127,6 +127,7 @@ export interface HeatPumpBase {
   endTimedFunctions(...args: Parameters<HeatPumpControl['endTimedFunctions']>): ReturnType<HeatPumpControl['endTimedFunctions']>;
   energyBlock: any;
   energyEstimates: any;
+  energyFieldsLogged: any;
   energyFromBlock(...args: Parameters<HeatPumpStatistics['energyFromBlock']>): ReturnType<HeatPumpStatistics['energyFromBlock']>;
   energyRowsDated: any;
   energyWaiting: any;
@@ -188,6 +189,7 @@ export interface HeatPumpBase {
   lastStateAt: any;
   lastSuccess: any;
   logPollError(...args: Parameters<HeatPumpPolling['logPollError']>): ReturnType<HeatPumpPolling['logPollError']>;
+  managedLogged: any;
   managedReported: any;
   managedSeen: any;
   managedSent: any;

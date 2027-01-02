@@ -44,7 +44,12 @@ class HeatPumpState extends Base {
    * @param {object|null|undefined} manage the "manage" object of the current state
    */
   async applyManaged(manage) {
-    if (this.homey.app.debugMode) this.debug(`Manage: ${JSON.stringify(manage ?? null)}`);
+    // Logged when it changes: the API docs don't describe it.
+    const text = JSON.stringify(manage ?? null);
+    if (text !== this.managedLogged) {
+      this.managedLogged = text;
+      this.log(`Manage: ${text}`);
+    }
     const grace = Math.max(MANAGED_GRACE_MS, 2 * this.pollIntervalMs());
     for (const [fn, field] of Object.entries(MANAGED_FUNCTIONS)) {
       const value = toBoolean(manage && manage[field]);

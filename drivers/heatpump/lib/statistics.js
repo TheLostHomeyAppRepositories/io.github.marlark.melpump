@@ -571,8 +571,10 @@ class HeatPumpStatistics extends Base {
       if (!isRefusedRange(err)) throw err;
       return null;
     }
-    if (this.homey.app.debugMode && rows.length) {
-      this.debug(`Daily energy ${start} to ${end}: ${rows.length} rows, fields ${Object.keys(rows[0]).join(', ')}, first date ${JSON.stringify(rows[0].Date ?? rows[0].date ?? null)}`);
+    // Once per app start: the API docs don't list the date.
+    if (!this.energyFieldsLogged && rows.length) {
+      this.energyFieldsLogged = true;
+      this.log(`Daily energy ${start} to ${end}: ${rows.length} rows, fields ${Object.keys(rows[0]).join(', ')}, first date ${JSON.stringify(rows[0].Date ?? rows[0].date ?? null)}`);
     }
     const dated = rows.every((row) => {
       const day = energyDay(row, this.deviceTimezone);
